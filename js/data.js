@@ -13,6 +13,12 @@ const DEX_COUNT = 151;
 DEX[152] = { id: 152, name: 'Tidalon', types: ['water'], original: true };
 DEX[153] = { id: 153, name: 'Magmor', types: ['ground', 'fire'], original: true };
 DEX[154] = { id: 154, name: 'Skyvern', types: ['dragon', 'flying'], original: true };
+// Level 5 (PokeMath): 24 partner Pokémon from later regions, ids 155–178.
+'Chikorita:grass,Cyndaquil:fire,Totodile:water,Treecko:grass,Torchic:fire,Mudkip:water,Turtwig:grass,Chimchar:fire,Piplup:water,Snivy:grass,Tepig:fire,Oshawott:water,Chespin:grass,Fennekin:fire,Froakie:water,Rowlet:grass/flying,Litten:fire,Popplio:water,Grookey:grass,Scorbunny:fire,Sobble:water,Sprigatito:grass,Fuecoco:fire,Quaxly:water'
+  .split(',').forEach((entry, i) => {
+    const [name, types] = entry.split(':');
+    DEX[155 + i] = { id: 155 + i, name, types: types.split('/') };
+  });
 const DEX_IDS = Object.keys(DEX).map(Number).sort((a, b) => a - b);
 
 const LEGENDARY = new Set([144, 145, 146, 150, 151]);
@@ -28,7 +34,12 @@ const MATH_LEVELS = {
   3: { addSub: 0, mul: 5, label: '× with numbers 1 to 5' },
   // Level 4: whole times tables (1–5), each table ×1 to ×10 shown at once and answered in order
   4: { addSub: 0, mul: 0, tables: [1, 2, 3, 4, 5], label: 'Times tables 1 to 5 (whole tables)' },
+  // Level 5: each attack is either 3-number + − sums (numbers 1–10, e.g. 4 + 7 − 2) or a whole table of 6–10
+  5: { addSub: 0, mul: 0, three: 10, tables: [6, 7, 8, 9, 10], mix: true, label: '3-number + − and times tables 6 to 10' },
 };
+// Which LEVEL_POKEMON group each math level uses (groups 5 and 6 are taken by legendaries and eggs)
+const MATH_GROUP = { 1: 1, 2: 2, 3: 3, 4: 4, 5: 7 };
+const MATH_LEVEL_IDS = [1, 2, 3, 4, 5];
 const LEVEL_POKEMON = {
   // 55: first forms (incl. the four partners) + Ditto
   1: [1, 4, 7, 25, 10, 13, 16, 19, 21, 23, 27, 29, 32, 41, 43, 46, 48, 50, 52, 56, 58, 60, 63, 66, 69, 72, 74, 77, 79, 81, 84, 86, 88, 90, 92, 96, 98, 100, 102, 104, 109, 111, 116, 118, 120, 129, 138, 140, 132],
@@ -42,6 +53,8 @@ const LEVEL_POKEMON = {
   5: [145, 146, 144, 152, 153, 154],
   // PokeSpell: only hatched from eggs in the PokeSpell lab (egg 1 → 12, in this order)
   6: [133, 37, 54, 35, 39, 147, 113, 131, 123, 134, 135, 143],
+  // Math Level 5: the 24 partner Pokémon from later regions
+  7: Array.from({ length: 24 }, (_, i) => 155 + i),
 };
 const LEGENDARY_GROUP = 5;
 const SPELL_GROUP = 6;
@@ -137,7 +150,7 @@ function movesFor(id) {
   return (_moveCache[id] = list);
 }
 // Pokémon from higher Level groups are a bit stronger (HP and hit power).
-const GROUP_BONUS = { 1: 1, 2: 1.06, 3: 1.12, 4: 1.2, 5: 1.25, 6: 1.1 };
+const GROUP_BONUS = { 1: 1, 2: 1.06, 3: 1.12, 4: 1.2, 5: 1.25, 6: 1.1, 7: 1.22 };
 
 // Type matchups: attacking type → types it is strong / weak against.
 // Strong = +10% damage, weak = −10% (never more than that, even for two-type Pokémon).
