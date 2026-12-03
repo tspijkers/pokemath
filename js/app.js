@@ -18,7 +18,7 @@ const PROFILES = [
   { id: 'user6', name: 'User 6', pin: '5555', color: '#14b8a6' },
 ];
 // App version — shown in Settings; keep in step with VERSION in sw.js.
-const APP_VERSION = 42;
+const APP_VERSION = 43;
 
 // One-time reset of every player's game on this device. Raise RESET_ROUND to wipe all games again.
 const RESET_ROUND = '1';
@@ -232,15 +232,25 @@ function makeProblem() {
 }
 
 // Level 5: three numbers with + and − (e.g. 4 + 7 − 2), numbers 1..max, never below zero along the way.
+// All three numbers are picked evenly from 1..max and the sum is thrown away if it doesn't fit, so big and
+// small numbers show up equally. The middle step is never 0 (no "2 − 2 + 5") and recent sums aren't repeated.
+const recentThree = [];
 function makeThreeProblem(max) {
-  let p;
+  let p, tries = 0;
   do {
-    const a = rand(1, max), op = pick(['+', '-']), b = op === '-' ? rand(1, Math.min(max, a)) : rand(1, max);
-    const mid = op === '+' ? a + b : a - b;
-    const op2 = mid === 0 ? '+' : pick(['+', '-']), c = op2 === '-' ? rand(1, Math.min(max, mid)) : rand(1, max);
-    p = { a, op, b, op2, c, ans: op2 === '+' ? mid + c : mid - c };
-  } while ((p.op === p.op2 && p.op === '+' && Math.random() < 0.5) ||   // fewer "+ +" so most sums mix + and −
-    (lastProblem && p.a === lastProblem.a && p.b === lastProblem.b && p.c === lastProblem.c));
+    const a = rand(1, max), b = rand(1, max), c = rand(1, max);
+    const op = pick(['+', '-']), op2 = pick(['+', '-']);
+    const mid = op === '+' ? a + b : a - b, ans = op2 === '+' ? mid + c : mid - c;
+    p = { a, op, b, op2, c, ans };
+    if (mid < 1 || ans < 0) continue;                                   // never below zero, no 0 halfway
+    if (op === '+' && op2 === '+' && Math.random() < 0.6) continue;    // most sums mix + and −
+    if (ans === 0 && Math.random() < 0.7) continue;                    // answer 0 only now and then
+    if (a === b && b === c) continue;
+    const key = `${a}${op}${b}${op2}${c}`;
+    if (recentThree.includes(key) && tries < 200) continue;
+    recentThree.push(key); if (recentThree.length > 20) recentThree.shift();
+    break;
+  } while (++tries < 500);
   lastProblem = p;
   return p;
 }
