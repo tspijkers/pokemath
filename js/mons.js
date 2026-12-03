@@ -751,6 +751,13 @@ const FEAT = {
     L.bodyFront = circ(cx, cy, R + 4, '#fff') + `<path d="${d}" fill="none" stroke="${OL}" stroke-width="4" stroke-linecap="round"/>`;
     L.head = { ...L.head, y: L.head.y - b.ry * 0.16 };
   },
+  // one big leaf on top of the head (deg = tilt, len = length)
+  headleaf(L, c, col = '#4fa24a', deg = 10, len = 56) { const [x, y] = at(L.head, 0, 0.85); L.headBack += leaf(x, y, +deg, +len, 18, col); },
+  // a two-leaf bow tie under the head
+  bowtie(L, c, col = '#4fa24a') {
+    const h = L.head, x = h.x, y = h.y + h.r * 0.98;
+    L.headFront += leaf(x - 2, y, -90, 26, 12, col, false) + leaf(x + 2, y, 90, 26, 12, col, false) + circ(x, y, 5, col);
+  },
   gloves(L, c, col = '#fff', big) { for (const [x, y] of handsOf(L)) L.limbs += circ(x, y, big ? 17 : 11, col); },
   stingers(L) { for (const [x, y] of handsOf(L)) L.limbs += poly([[x - 7, y - 4], [x + 7, y - 4], [x, y + 26]], '#f2f2f6'); },
   claws(L) { for (const [x, y] of handsOf(L)) L.limbs += poly([[x - 6, y + 4], [x - 3, y + 14], [x, y + 4]], '#fff') + poly([[x, y + 4], [x + 3, y + 14], [x + 6, y + 4]], '#fff'); },
@@ -1050,6 +1057,31 @@ const MON_SPEC = {
   149: ['biped', '#f2a84a', '#f2e3a0', 'antennae:#f2a84a wings:tiny:#3aa0a0 longtail:#f2a84a', { big: 1 }],
   150: ['biped', '#d8cce0', '#a87ac8', 'ears:small longtail:#a87ac8 eyes:red:#a050d0 mouth:none', { tall: 1 }],
   151: ['biped', '#f6c0d8', '#f8d8e8', 'ears:big longtail:#f6c0d8 eyes:big:#5aa0e0', { hr: 44 }],
+  // ---- Level 5: partner Pokémon from later regions ----
+  155: ['quad', '#b8e08a', '#e8f6c8', 'headleaf:#4fa24a:15:60 collar:#3e8a3a eyes:red:#a03030', {}],                          // Chikorita
+  156: ['quad', '#2e4a6a', '#f2e3a0', 'flamemane eyes:sleepy', {}],                                                         // Cyndaquil
+  157: ['biped', '#4aa0e0', '#f2e3a0', 'spikes:#d0403a:4 longtail:#4aa0e0 eyes:red:#c0392b mouth:fangs', {}],               // Totodile
+  158: ['biped', '#6ab04a', '#d86a5a', 'tails:2:#2e7a3a eyes:big:#e8c23a', {}],                                            // Treecko
+  159: ['bird', '#f6923a', '#f6d06a', 'crest:#f6c03a wings:tiny:#f6c03a', {}],                                              // Torchic
+  160: ['quad', '#5aa8e8', '#f6f6ff', 'ears:fin:#f6923a topfin:#5aa8e8 fintail:#5aa8e8 cheeks:#f6923a', {}],               // Mudkip
+  161: ['quad', '#8ac85a', '#f2e0a0', 'shell headleaf:#3e9c3a:0:44', {}],                                                   // Turtwig
+  162: ['biped', '#e8873a', '#f6e0c0', 'flametail ears:round:#f6e0c0 tuft', {}],                                           // Chimchar
+  163: ['bird', '#3a7ad0', '#f6f6ff', 'wings:tiny:#3a7ad0 mouth:beak:#f2c94a', {}],                                        // Piplup
+  164: ['biped', '#6ab84a', '#f2e8b0', 'collar:#e8c23a tails:1:#3e9c3a eyes:red:#c0392b brows', { tall: 1 }],              // Snivy
+  165: ['quad', '#f6923a', '#f6e0a0', 'ears:pointy:#3a2a2a pignose curltail:#d04a2a', {}],                                 // Tepig
+  166: ['biped', '#f6f6ff', '#3a6ab0', 'ears:small mouth:nose:#e8a83a', { bodyCol: '#5aa0e0' }],                           // Oshawott
+  167: ['biped', '#c99a6a', '#f2dcb0', 'crest:#4f9a3a ears:small:#4f9a3a spikes:#4f9a3a:5', {}],                            // Chespin
+  168: ['quad', '#f2d88a', '#f6f0d0', 'ears:big:#e8873a fluffytail:#f2d88a:#e8873a eyes:big:#e8873a', {}],                  // Fennekin
+  169: ['biped', '#7ab8e8', '#cfe6f8', 'collar:#f6f6ff eyes:big:#f2c94a', {}],                                              // Froakie
+  170: ['bird', '#c9a06a', '#f6ecd0', 'wings:tiny:#f6ecd0 bowtie:#4fa24a eyes:big', { big: 1 }],                            // Rowlet
+  171: ['quad', '#3a3a44', '#5a5a66', 'ears:cat:#d0403a stripes:#d0403a longtail:#3a3a44 whiskers eyes:big:#f2c94a', {}],  // Litten
+  172: ['seal', '#5aa0e0', '#f6f6ff', 'ruff:#bfe0f6 mouth:nose:#f6a8c8 eyes:big', {}],                                      // Popplio
+  173: ['biped', '#6ab84a', '#f2d8a8', 'ears:round:#f2d8a8 headleaf:#3e8a3a:-10:40 longtail:#6ab84a', {}],                 // Grookey
+  174: ['biped', '#f6f6ff', '#f6f6ff', 'ears:long:#f6923a mouth:nose:#f6923a', {}],                                         // Scorbunny
+  175: ['biped', '#7ab8e8', '#f2e3a0', 'topfin:#f2c94a fintail:#4a88d0 eyes:big', {}],                                     // Sobble
+  176: ['quad', '#8ad06a', '#e8f6d8', 'ears:cat:#3e8a3a whiskers mouth:nose:#f28ab0 eyes:big:#d0a030', {}],                 // Sprigatito
+  177: ['blob', '#e8574a', '#f6e0a0', 'flamehead mouth:grin', {}],                                                          // Fuecoco
+  178: ['bird', '#f6f6ff', '#f6f6ff', 'crest:#4aa0e0:long mouth:duck:#f2c94a', {}],                                        // Quaxly
 };
 
 // ---------------- builder ----------------
