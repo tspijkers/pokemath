@@ -108,6 +108,7 @@ h1, h2, p { margin: 0; }
 /* level colors */
 .lv-1 { --lv: #22c55e; --lvd: #15803d; } .lv-2 { --lv: #3b82f6; --lvd: #1d4ed8; }
 .lv-3 { --lv: #a855f7; --lvd: #7e22ce; } .lv-4 { --lv: #f97316; --lvd: #c2410c; }
+.lv-7 { --lv: #e11d48; --lvd: #9f1239; } /* math Level 5 (Pokémon group 7) */
 .level-btn { --b: var(--lv); --bd: var(--lvd); color: #fff; font-size: 1.2rem; }
 .modal .modal-buttons:has(.level-opt) { flex-direction: column; }
 .level-opt { --b: #fff; --bd: var(--lv); justify-content: flex-start; text-align: left; gap: 14px; border: 3px solid var(--lv); padding: 10px 16px; }
