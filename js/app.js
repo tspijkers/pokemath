@@ -18,7 +18,7 @@ const PROFILES = [
   { id: 'user6', name: 'User 6', pin: '5555', color: '#14b8a6' },
 ];
 // App version — shown in Settings; keep in step with VERSION in sw.js.
-const APP_VERSION = 41;
+const APP_VERSION = 42;
 
 // One-time reset of every player's game on this device. Raise RESET_ROUND to wipe all games again.
 const RESET_ROUND = '1';
@@ -67,6 +67,7 @@ const caughtCount = () => Object.keys(save.caught).length;
 const partnerMon = () => DEX[save.active];
 const activeRank = () => save.team[save.active].rank;
 const knownMoves = () => movesFor(save.active).slice(0, activeRank());
+const LEVEL_NUM = (id) => MATH_LEVEL_IDS.find((lv) => MATH_GROUP[lv] === LEVEL_OF[id]) || LEVEL_OF[id];  // math level a Pokémon is found in
 const groupBonus = (id) => GROUP_BONUS[LEVEL_OF[id]] || 1;
 
 // ---------- learning stats (per player) ----------
@@ -197,6 +198,7 @@ const OP_WORD = { '+': 'plus', '-': 'minus', 'x': 'times' };
 let lastProblem = null;
 function makeProblem() {
   const cfg = MATH_LEVELS[mathLevel()];
+  if (cfg.three) return makeThreeProblem(cfg.three);
   const ops = [];
   if (cfg.addSub) ops.push('+', '-');
   if (cfg.mul) ops.push('x');
@@ -228,6 +230,21 @@ function makeProblem() {
   lastProblem = p;
   return p;
 }
+
+// Level 5: three numbers with + and − (e.g. 4 + 7 − 2), numbers 1..max, never below zero along the way.
+function makeThreeProblem(max) {
+  let p;
+  do {
+    const a = rand(1, max), op = pick(['+', '-']), b = op === '-' ? rand(1, Math.min(max, a)) : rand(1, max);
+    const mid = op === '+' ? a + b : a - b;
+    const op2 = mid === 0 ? '+' : pick(['+', '-']), c = op2 === '-' ? rand(1, Math.min(max, mid)) : rand(1, max);
+    p = { a, op, b, op2, c, ans: op2 === '+' ? mid + c : mid - c };
+  } while ((p.op === p.op2 && p.op === '+' && Math.random() < 0.5) ||   // fewer "+ +" so most sums mix + and −
+    (lastProblem && p.a === lastProblem.a && p.b === lastProblem.b && p.c === lastProblem.c));
+  lastProblem = p;
+  return p;
+}
+const probText = (p, signs = OP_SIGN) => `${p.a} ${signs[p.op]} ${p.b}${p.op2 ? ` ${signs[p.op2]} ${p.c}` : ''}`;
 
 // Whole times tables: "The table of 4" with all 10 rows (4 × 1 … 4 × 10) on screen, answered in order.
 // A row answered wrong is retried until right, then comes back at the end of the table (🔁) and only
@@ -318,7 +335,7 @@ function solveTables(host, { tables = 1, title = '', pool = [1, 2, 3, 4, 5] } = 
 function solveProblems(host, { count = 5, title = '' } = {}) {
   // Level 4: whole times tables instead of single problems (1 table per attack, 2 for training)
   const lvCfg = MATH_LEVELS[mathLevel()];
-  if (lvCfg.tables) return solveTables(host, { tables: count >= TRAIN_PROBLEMS ? 2 : 1, title, pool: lvCfg.tables });
+  if (lvCfg.tables && !(lvCfg.mix && Math.random() < 0.5)) return solveTables(host, { tables: count >= TRAIN_PROBLEMS ? 2 : 1, title, pool: lvCfg.tables });
   return new Promise((resolve) => {
     let i = 0, mistakes = 0, input = '', p = makeProblem(), busy = false, missedThis = false;
     const comeback = []; // missed problems that must be answered right first time
@@ -344,7 +361,7 @@ function solveProblems(host, { count = 5, title = '' } = {}) {
     const eq = $('.eq', host), ans = $('.answer', host), fb = $('.feedback', host), quiz = $('.quiz', host);
     const dots = $$('.dot', host);
     const render = () => {
-      eq.textContent = `${p.a} ${OP_SIGN[p.op]} ${p.b} =`;
+      eq.textContent = `${probText(p)} =`;
       quiz.classList.toggle('again', isComeback);
       ans.textContent = input || '?';
       ans.classList.toggle('empty', !input);
@@ -356,7 +373,7 @@ function solveProblems(host, { count = 5, title = '' } = {}) {
         Sound.correct();
         fb.textContent = pick(PRAISE); fb.className = 'feedback good';
         ans.classList.add('right');
-        recordItem('facts', `${p.a}${p.op}${p.b}`, !missedThis);
+        recordItem('facts', probText(p, { '+': '+', '-': '-', 'x': 'x' }).replace(/ /g, ''), !missedThis);
         if (missedThis) comeback.push(p); else i++;
         render();
         setTimeout(() => {
@@ -389,7 +406,7 @@ function solveProblems(host, { count = 5, title = '' } = {}) {
       const b = e.target.closest('button');
       if (b) press(b.dataset.k);
     });
-    $('.speak', host).addEventListener('click', () => speak(`${p.a} ${OP_WORD[p.op]} ${p.b}`));
+    $('.speak', host).addEventListener('click', () => speak(probText(p, OP_WORD)));
     const onKey = (e) => {
       if (/^[0-9]$/.test(e.key)) press(e.key);
       else if (e.key === 'Backspace') press('del');
@@ -534,7 +551,7 @@ function askPin(p, onOk = openProfile) {
 }
 // ---------- parent page ----------
 const PARENT = { id: 'parent', name: 'Parent', pin: '2580', color: '#475569' };
-const factLabel = (k) => k.replace(/^(\d+)([+x-])(\d+)$/, (_, a, op, b) => `${a} ${OP_SIGN[op]} ${b}`);
+const factLabel = (k) => k.replace(/[+x-]/g, (op) => ` ${OP_SIGN[op]} `);
 function screenParent(sel = PROFILES[0].id) {
   const p = PROFILES.find((x) => x.id === sel);
   const s = readSave(keyFor(p.id));
@@ -710,17 +727,18 @@ function useMon(id) {
   screenHome();
 }
 
-const caughtInLevel = (lv) => LEVEL_POKEMON[lv].filter((id) => save.caught[id]).length;
+const levelMons = (lv) => LEVEL_POKEMON[MATH_GROUP[lv] || lv];   // Pokémon found in math level lv
+const caughtInLevel = (lv) => levelMons(lv).filter((id) => save.caught[id]).length;
 
 async function openLevels() {
   Sound.tap();
   const cur = mathLevel();
   const choice = await modal(
     `<h2>Pick a Level</h2><p>Each level has its own math and its own Pokémon to find.</p>`,
-    [1, 2, 3, 4].map((lv) => ({
+    MATH_LEVEL_IDS.map((lv) => ({
       value: lv,
-      cls: `level-opt lv-${lv}${lv === cur ? ' current' : ''}`,
-      label: `<span class="lv-num">${lv}</span><span class="lv-text"><b>Level ${lv}: ${MATH_LEVELS[lv].label}</b><small>${caughtInLevel(lv)} of ${LEVEL_POKEMON[lv].length} Pokémon caught${lv === cur ? ' · playing now' : ''}</small></span>`,
+      cls: `level-opt lv-${MATH_GROUP[lv]}${lv === cur ? ' current' : ''}`,
+      label: `<span class="lv-num">${lv}</span><span class="lv-text"><b>Level ${lv}: ${MATH_LEVELS[lv].label}</b><small>${caughtInLevel(lv)} of ${levelMons(lv).length} Pokémon caught${lv === cur ? ' · playing now' : ''}</small></span>`,
     })).concat([{ value: 0, cls: 'grey', label: 'Close' }])
   );
   if (!choice || choice === cur) return;
@@ -835,7 +853,7 @@ function screenTrain() {
 function pickWild() {
   const ids = [];
   const weights = [];
-  for (const id of LEVEL_POKEMON[mathLevel()]) {
+  for (const id of levelMons(mathLevel())) {
     if (save.caught[id]) continue; // no double catches
     let w = 1;
     if (LEGENDARY.has(id)) w = 0.12;
@@ -1172,7 +1190,7 @@ async function runBattle(cfg) {
     const caughtRank = foe().level; // keeps the rank it had in the wild
     save.team[m.id] = { rank: caughtRank, rounds: 0 };
     persist();
-    const left = LEVEL_POKEMON[mathLevel()].filter((id) => !save.caught[id]).length;
+    const left = levelMons(mathLevel()).filter((id) => !save.caught[id]).length;
     panel.innerHTML = `
       <div class="center-msg">
         <div class="sprite modal-sprite bob">${monSVG(m)}</div>
@@ -1216,13 +1234,13 @@ function screenCatch() {
   const mon = pickWild();
   if (mon) return runBattle({ mode: 'wild', foes: [makeFoe(mon, true)] });
   // every Pokémon in this Level is caught
-  const lv = mathLevel(), nextLv = [1, 2, 3, 4].find((l) => l !== lv && caughtInLevel(l) < LEVEL_POKEMON[l].length);
+  const lv = mathLevel(), nextLv = MATH_LEVEL_IDS.find((l) => l !== lv && caughtInLevel(l) < levelMons(l).length);
   show(`
     <div class="screen">
       ${topbar('Catch')}
       <div class="card panel"><div class="center-msg">
         <div class="big-emoji">🏆</div>
-        <h2>You caught all ${LEVEL_POKEMON[lv].length} Level ${lv} Pokémon!</h2>
+        <h2>You caught all ${levelMons(lv).length} Level ${lv} Pokémon!</h2>
         <p>${nextLv ? `Amazing! Try Level ${nextLv} to find new Pokémon.` : 'You caught every single Pokémon. You are a Pokémon Master!'}</p>
         <div class="btn-row"><button class="btn grey" data-go="home">Home</button>${nextLv ? '<button class="btn green" id="pick-level">Pick a Level</button>' : ''}</div>
       </div></div>
@@ -1236,7 +1254,7 @@ function screenBattle() {
   const n = activeRank() >= 3 ? 2 : 1;
   const foes = [];
   while (foes.length < n) {
-    const mon = DEX[pick(LEVEL_POKEMON[mathLevel()])];
+    const mon = DEX[pick(levelMons(mathLevel()))];
     if (foes.some((f) => f.mon.id === mon.id)) continue;
     foes.push(makeFoe(mon));
   }
@@ -1251,15 +1269,15 @@ function screenDex(picking = false, back = 'home') {
       <div class="dex-progress"><div style="width:${(caughtCount() / DEX_IDS.length) * 100}%"></div></div>
       <div class="dex-tabs">
         <button class="dex-tab" data-lv="0">All</button>
-        ${[1, 2, 3, 4].map((lv) => `<button class="dex-tab lv-${lv}" data-lv="${lv}">Level ${lv} <small>${caughtInLevel(lv)}/${LEVEL_POKEMON[lv].length}</small></button>`).join('')}
-        <button class="dex-tab lv-6" data-lv="6">🥚 PokeSpell <small>${caughtInLevel(6)}/${LEVEL_POKEMON[6].length}</small></button>
-        <button class="dex-tab lv-5" data-lv="5">✨ Legendary Pokémon <small>${caughtInLevel(5)}/${LEVEL_POKEMON[5].length}</small></button>
+        ${MATH_LEVEL_IDS.map((lv) => `<button class="dex-tab lv-${MATH_GROUP[lv]}" data-lv="${MATH_GROUP[lv]}">Level ${lv} <small>${caughtInLevel(lv)}/${levelMons(lv).length}</small></button>`).join('')}
+        <button class="dex-tab lv-6" data-lv="6">🥚 PokeSpell <small>${LEVEL_POKEMON[6].filter((id) => save.caught[id]).length}/${LEVEL_POKEMON[6].length}</small></button>
+        <button class="dex-tab lv-5" data-lv="5">✨ Legendary Pokémon <small>${LEVEL_POKEMON[5].filter((id) => save.caught[id]).length}/${LEVEL_POKEMON[5].length}</small></button>
       </div>
       <div class="dex-grid">
         ${DEX_IDS.map((id) => {
           const m = DEX[id], n = save.caught[m.id];
           return `<button class="dex-cell ${n ? 'have' : 'missing'}" data-id="${m.id}" data-lv="${LEVEL_OF[m.id]}" ${n ? '' : 'disabled'}>
-            <span class="dex-lv lv-${LEVEL_OF[m.id]}">${LEVEL_OF[m.id] === LEGENDARY_GROUP ? '✨' : LEVEL_OF[m.id] === SPELL_GROUP ? '🥚' : LEVEL_OF[m.id]}</span>
+            <span class="dex-lv lv-${LEVEL_OF[m.id]}">${LEVEL_OF[m.id] === LEGENDARY_GROUP ? '✨' : LEVEL_OF[m.id] === SPELL_GROUP ? '🥚' : LEVEL_NUM(m.id)}</span>
             <span class="dex-no">#${String(m.id).padStart(3, '0')}</span>
             ${m.id === save.partner.id ? '<span class="dex-star">⭐</span>' : ''}
             ${m.id === save.active ? '<span class="dex-using">Using</span>' : ''}
@@ -1287,7 +1305,7 @@ function screenDex(picking = false, back = 'home') {
     const moves = movesFor(m.id);
     const go = await modal(`<div class="sprite modal-sprite bob">${monSVG(m)}</div><h2>${m.name}${m.id === save.partner.id ? ' ⭐' : ''}</h2>
       <div class="pill-row">${m.types.map((t) => `<span class="type-pill t-${t}">${TYPE_LABEL[t]}</span>`).join('')}</div>
-      <p>Rank ${me.rank} <span class="stars">${'★'.repeat(me.rank)}<span class="off">${'★'.repeat(5 - me.rank)}</span></span> · ${LEVEL_OF[m.id] === LEGENDARY_GROUP ? 'Won in a PokeRead tournament ✨' : LEVEL_OF[m.id] === SPELL_GROUP ? 'Hatched in the PokeSpell lab 🥚' : `Found in Level ${LEVEL_OF[m.id]}`}</p>
+      <p>Rank ${me.rank} <span class="stars">${'★'.repeat(me.rank)}<span class="off">${'★'.repeat(5 - me.rank)}</span></span> · ${LEVEL_OF[m.id] === LEGENDARY_GROUP ? 'Won in a PokeRead tournament ✨' : LEVEL_OF[m.id] === SPELL_GROUP ? 'Hatched in the PokeSpell lab 🥚' : `Found in Level ${LEVEL_NUM(m.id)}`}</p>
       <div class="moves modal-moves">${moves.map((mv, i) => `<span class="move-chip t-${mv.type}${i < me.rank ? '' : ' locked'}">${i < me.rank ? '' : '🔒 '}${mv.name}</span>`).join('')}</div>`,
       using ? [{ label: 'Close', value: 0, cls: 'grey' }, { label: '✅ Using now', value: 0, cls: 'green' }]
             : [{ label: 'Close', value: 0, cls: 'grey' }, { label: `Use ${m.name}`, value: 1, cls: 'green' }]);
